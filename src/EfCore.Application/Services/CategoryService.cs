@@ -1,0 +1,106 @@
+using EfCore.Application.Abstractions.Persistence;
+using EfCore.Application.Common;
+using EfCore.Application.Common.Interfaces;
+using EfCore.Application.Dtos;
+using EfCore.Domain.Entities;
+
+namespace EfCore.Application.Services;
+
+public sealed class CategoryService : ICategoryService
+{
+    private readonly ICategoryRepository _repository;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public CategoryService(ICategoryRepository repository, IUnitOfWork unitOfWork)
+    {
+        _repository = repository;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<CategoryCreateResult> CreateWithProductsAsync(
+        CreateCategoryWithProductsRequest request, CancellationToken ct)
+    {
+        var (name, codes) = ValidateAndNormalize(request);
+
+        if (await _repository.ExistsByNameAsync(name, ct))
+            return new(CategoryCreateStatus.DuplicateName, Detail: "Nama Category sudah terdaftar");
+
+        var products = await _repository.GetProductsForAssignmentAsync(codes, ct);
+
+        if (products.Count != codes.Length)
+            return new(CategoryCreateStatus.ProductNotFound, Detail: "Satu atau beberapa product tidak ditemukan");
+
+        try
+        {
+            var category = new Category(name);
+            _repository.Add(category);
+            foreach (var product in products)
+                product.AssignCategory(category);
+
+            await _unitOfWork.SaveChangeAsync(ct);
+
+            return new(CategoryCreateStatus.Created, new CategoryCreatedResponse(category.Id, category.Name, codes));
+        }
+        catch (UniqueConstraintViolationException)
+        {
+            return new(CategoryCreateStatus.DuplicateName, Detail: "Kategori dengan nama ini sudah dibuat");
+        }
+        catch (DataConcurrencyException)
+        {
+            return new(CategoryCreateStatus.Conflict, Detail: "Product berubah oleh request lain.");
+        }
+    }
+
+    private static (string Name, string[] Codes) ValidateAndNormalize(CreateCategoryWithProductsRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var name = request.Name?.Trim() ?? string.Empty;
+        if (name.Length is 0 or > 30)
+            throw new ArgumentException("Nama Category wajib diisi");
+
+        if (request.ProductCodes is null || request.ProductCodes.Count is < 1 or > 20)
+            throw new ArgumentException("Pilih antara 1 - 20 product");
+
+        var codes = request.ProductCodes.Select(
+            c => (c ?? string.Empty).ToUpperInvariant()).ToArray();
+
+        if (codes.Any(c => c.Length is 0 or > 30) || codes.Distinct(StringComparer.Ordinal).Count() != codes.Length)
+            throw new ArgumentException("ProductCode tidak valid atau duplikat");
+
+        return (name, codes);
+    }
+
+    public Task<CategoryProductsResponse?> GetProductsAsync(int categoryId, int page, int pageSize, CancellationToken ct)
+    {
+        if (categoryId <= 0 || page <= 0 || pageSize is < 1 or > 50)
+            throw new ArgumentOutOfRangeException(nameof(page), "Pagination atau CategoryId tidak valid.");
+        return _repository.GetProductsAsync(categoryId, page, pageSize, ct);
+    }
+
+    public Task<ProductCategoryStateResponse?> GetProductsAssignmentAsync(string productCode, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(productCode) || productCode.Trim().Length > 30)
+            throw new ArgumentException("ProductCode tidak valid.");
+        return _repository.GetProductAssignmentAsync(productCode.Trim().ToUpperInvariant(), ct);
+    }
+
+    public Task<CategoryAssignStatus> AssignProductsAsync(string productCode, AssignProductCategoryRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(productCode) || productCode.Trim().Length > 30)
+            throw new ArgumentException("ProductCode tidak valid.");
+        if (request.NewCategoryId <= 0 || request.ExpectedCategoryId < 0)
+            throw new ArgumentException("CategoryId tidak valid.");
+        return _repository.AssignProductCompareAndSwapAsync(
+            productCode.Trim().ToUpperInvariant(), request.NewCategoryId,
+            request.ExpectedCategoryId, ct);
+    }
+}
+
+public interface ICategoryService
+{
+    Task<CategoryCreateResult> CreateWithProductsAsync(CreateCategoryWithProductsRequest request, CancellationToken ct);
+    Task<CategoryProductsResponse?> GetProductsAsync(int categoryId, int page, int pageSize, CancellationToken ct);
+    Task<ProductCategoryStateResponse?> GetProductsAssignmentAsync(string productCode, CancellationToken ct);
+    Task<CategoryAssignStatus> AssignProductsAsync(string productCode, AssignProductCategoryRequest request, CancellationToken ct);
+}
