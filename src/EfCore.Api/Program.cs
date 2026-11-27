@@ -9,8 +9,10 @@ using EfCore.Infrastructure.Identity;
 using EfCore.Infrastructure.Persistence;
 using EfCore.Infrastructure.Repositories;
 using EfCore.Infrastructure.Seeding;
+using EfCore.Middlewares;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +25,17 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails(options =>
+	{
+		options.CustomizeProblemDetails = context =>
+		context.ProblemDetails.Extensions["correlationId"] = context.HttpContext.TraceIdentifier;
+	}
+);
+builder.Services.AddHealthChecks()
+.AddDbContextCheck<AppDbContext>(
+		name: "sql-server",
+		tags: new[] { "ready" }
+);
 builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddScoped<
@@ -66,6 +79,7 @@ builder.Services.AddCors(option =>
       policy.WithOrigins(allowedOrigins)
       .AllowAnyHeader()
       .AllowAnyMethod()
+			.WithExposedHeaders(CorrelationIdMiddleware.HeaderName)
       .AllowCredentials();
    });
 });
@@ -202,6 +216,9 @@ if (app.Environment.IsDevelopment())
 }
 
 //PIPELINES
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<RequestTimingMiddleware>();
+app.UseExceptionHandler();
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
@@ -213,6 +230,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.UseRateLimiter();
+
+app.MapHealthChecks("health/live", new HealthCheckOptions{ Predicate = _ => false}).AllowAnonymous();
+app.MapHealthChecks("health/ready", new HealthCheckOptions{ Predicate = check => check.Tags.Contains("ready")});
 app.MapControllers();
 
 app.Run();

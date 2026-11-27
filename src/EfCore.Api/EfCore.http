@@ -52,3 +52,9 @@ Accept: application/json
 ### Deactive Product
 GET {{baseUrl}}/api/v1/products/deactive/P002
 Accept: application/json
+
+### Live Check
+GET {{baseUrl}}/health/live
+
+### Ready Check
+GET {{baseUrl}}/health/ready
