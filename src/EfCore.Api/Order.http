@@ -1,4 +1,5 @@
 @baseUrl = http://localhost:5021
+@key = 77a9f21e-fa8d-48ee-b528-b21b5a146bf2
 
 # @name loginAdmin
 POST {{baseUrl}}/api/v1/auth/login
@@ -18,8 +19,10 @@ Accept: application/json
 GET {{baseUrl}}/api/v1/orders/23
 Accept: application/json
 
-### Buat Order Baru
+### Buat Order Baru (Idempotent)
 POST {{baseUrl}}/api/v1/orders
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+Idempotency-Key: {{key}}
 Content-Type: application/json
 
 {

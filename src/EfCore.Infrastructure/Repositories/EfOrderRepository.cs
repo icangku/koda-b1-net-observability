@@ -1,16 +1,28 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using EfCore.Application.Common;
 using EfCore.Application.Common.Interfaces;
 using EfCore.Application.DTOs;
 using EfCore.Domain.Entities;
 using EfCore.Infrastructure.Persistence;
+using EfCore.Infrastructure.Persistence.Entities;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace EfCore.Infrastructure.Repositories;
 
 public sealed class EfOrderRepository : IOrderRepository
 {
     private readonly AppDbContext _db;
-    public EfOrderRepository(AppDbContext db) => _db = db;
+    private readonly ILogger<EfOrderRepository> _logger;
+
+    public EfOrderRepository(AppDbContext db, ILogger<EfOrderRepository> logger)
+    {
+        _db = db;
+        _logger = logger;
+    }
 
     public async Task<OrderDetailResponse?> ConfirmAsync(long id, CancellationToken ct)
     {
@@ -22,36 +34,70 @@ public sealed class EfOrderRepository : IOrderRepository
         return await GetByIdAsync(id, ct);
     }
 
-    public async Task<OrderDetailResponse> CreateAsync(CreateOrderRequest request, CancellationToken ct)
+    public async Task<OrderDetailResponse> CreateAsync(CreateOrderRequest request, Guid userId, Guid idempotencyKey, CancellationToken ct)
     {
-        var orderNumber = request.OrderNumber.Trim().ToUpperInvariant();
+        var requestHash = ComputeRequestHash(request);
+        var existing = await FindRequestAsync(userId, idempotencyKey, ct);
 
-        if (await _db.Orders.AnyAsync(o => o.OrderNumber == orderNumber, ct))
-            throw new ArgumentException("OrderNumber sudah digunakan");
-
-        var items = request.Items
-            .Select(i => new { Code = i.ProductCode.Trim().ToUpperInvariant(), i.Quantity }).ToArray();
-
-        var codes = items.Select(i => i.Code).Distinct().ToArray();
-        var products = await _db.Products.Where(p => codes.Contains(p.Code)).ToDictionaryAsync(p => p.Code, ct);
-
-        var order = new Order(orderNumber);
-        foreach (var item in items)
+        if (existing is not null)
         {
-            if (!products.TryGetValue(item.Code, out var product)) throw new ArgumentException($"Product Code {item.Code} tidak ditemukan");
-            order.AddItem(product, item.Quantity);
+            return ReplayResponse(existing, requestHash);
         }
-        _db.Orders.Add(order);
+
         try
         {
-            await _db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 })
-        {
-            throw new Exception("OrderNumber atau kombinasi item sudah digunakan");
-        }
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
 
-        return (await GetByIdAsync(order.OrderId, ct))!;
+            OrderDetailResponse response;
+
+            try
+            {
+                var idempotencyRequest = new OrderIdempotencyRequest(userId, idempotencyKey, requestHash);
+
+                _db.OrderIdempotencyRequests.Add(idempotencyRequest);
+
+                await _db.SaveChangesAsync(ct);
+
+                response = await CreateOrderCoreAsync(request, ct);
+                idempotencyRequest.Complete(JsonSerializer.Serialize(response));
+
+                await _db.SaveChangesAsync(ct);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                throw;
+            }
+
+            await transaction.CommitAsync(ct);
+
+            _logger.LogInformation("New Order {OrderId} committed successfully", response.OrderId);
+
+            return response;
+        }
+        catch (DbUpdateException e) when (e.InnerException is SqlException
+        {
+            Number: 2601 or 2627
+        })
+        {
+            _db.ChangeTracker.Clear();
+            var savedRequest = await FindRequestAsync(userId, idempotencyKey, ct);
+
+            if (savedRequest is not null)
+            {
+                return ReplayResponse(savedRequest, requestHash);
+            }
+
+            var orderNumber = request.OrderNumber
+                .Trim()
+                .ToUpperInvariant();
+            if (await _db.Orders.AnyAsync(o => o.OrderNumber == orderNumber, ct))
+            {
+                throw new OrderConflictException("OrderNumber sudah digunakan");
+            }
+
+            throw;
+        }
     }
 
     public async Task<OrderDetailResponse?> GetByIdAsync(long id, CancellationToken ct)
@@ -93,5 +139,113 @@ public sealed class EfOrderRepository : IOrderRepository
             )).ToArray();
 
         return new OrderDetailResponse(order.OrderId, order.OrderNumber, order.OrderDate, order.Status, items.Sum(i => i.Subtotal), items);
+    }
+
+    private static string ComputeRequestHash(CreateOrderRequest request)
+    {
+        var normalizedRequest = new
+        {
+            OrderNumber = request.OrderNumber
+                .Trim()
+                .ToUpperInvariant(),
+
+            Items = request.Items.Select(i => new
+            {
+                ProductCode = i.ProductCode
+                    .Trim()
+                    .ToUpperInvariant(),
+                i.Quantity
+            }).ToArray()
+        };
+
+        var json = JsonSerializer.Serialize(normalizedRequest);
+        var bytes = Encoding.UTF8.GetBytes(json);
+        var hash = SHA256.HashData(bytes);
+
+        return Convert.ToHexString(hash);
+    }
+
+    private Task<OrderIdempotencyRequest?> FindRequestAsync(
+        Guid userId,
+        Guid key,
+        CancellationToken ct)
+    {
+        return _db.OrderIdempotencyRequests
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                x => x.UserId == userId && x.Key == key,
+                ct);
+    }
+
+    private OrderDetailResponse ReplayResponse(
+        OrderIdempotencyRequest savedRequest, string requestHash)
+    {
+        if (savedRequest.RequestHash != requestHash)
+        {
+            throw new OrderConflictException("Idempotency Key sudah digunakan untuk payload yg berbeda");
+        }
+
+        if (savedRequest.Status != "Completed" || savedRequest.ResponseJson is null)
+        {
+            throw new OrderConflictException("Request belum selesai diproses");
+        }
+
+        var response = JsonSerializer.Deserialize<OrderDetailResponse>(savedRequest.ResponseJson)
+            ?? throw new InvalidOperationException("Store Order response tidak valid");
+
+        _logger.LogInformation("Replaying idempotent order response for {OrderId}", response.OrderId);
+
+        return response;
+    }
+
+    private async Task<OrderDetailResponse> CreateOrderCoreAsync(
+        CreateOrderRequest request,
+        CancellationToken ct)
+    {
+        var orderNumber = request.OrderNumber
+            .Trim()
+            .ToUpperInvariant();
+
+        if (await _db.Orders.AnyAsync(o => o.OrderNumber == orderNumber, ct))
+        {
+            throw new OrderConflictException("OrderNumber sudah digunakan.");
+        }
+
+        var items = request.Items
+            .Select(i => new
+            {
+                Code = i.ProductCode
+                    .Trim()
+                    .ToUpperInvariant(),
+                i.Quantity
+            })
+            .ToArray();
+
+        var codes = items
+            .Select(i => i.Code)
+            .Distinct()
+            .ToArray();
+
+        var products = await _db.Products
+            .Where(p => codes.Contains(p.Code))
+            .ToDictionaryAsync(p => p.Code, ct);
+
+        var order = new Order(orderNumber);
+
+        foreach (var item in items)
+        {
+            if (!products.TryGetValue(item.Code, out var product))
+            {
+                throw new ArgumentException($"Product Code {item.Code} tidak ditemukan");
+            }
+
+            order.AddItem(product, item.Quantity);
+        }
+
+        _db.Orders.Add(order);
+
+        await _db.SaveChangesAsync(ct);
+
+        return (await GetByIdAsync(order.OrderId, ct))!;
     }
 }

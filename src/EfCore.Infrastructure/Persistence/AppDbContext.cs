@@ -1,5 +1,6 @@
 using EfCore.Domain.Entities;
 using EfCore.Infrastructure.Identity;
+using EfCore.Infrastructure.Persistence.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,7 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
   public DbSet<Order> Orders => Set<Order>();
   public DbSet<Category> Categories => Set<Category>();
   public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+  public DbSet<OrderIdempotencyRequest> OrderIdempotencyRequests => Set<OrderIdempotencyRequest>();
 	public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
   protected override void OnModelCreating(ModelBuilder modelBuilder)
   {
@@ -154,6 +156,35 @@ public class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>
         entity.Property(c => c.Id).ValueGeneratedOnAdd();
         entity.Property(c => c.Name).HasMaxLength(30).IsRequired();
         entity.HasIndex(c => c.Name).IsUnique();
+    });
+
+    // OrderIdempotencyRequest
+    modelBuilder.Entity<OrderIdempotencyRequest>(entity =>
+    {
+        entity.ToTable("OrderIdempotencyRequests", "dbo");
+
+        entity.HasKey(x => new
+        {
+            x.UserId,
+            x.Key
+        });
+
+        entity.Property(x => x.RequestHash)
+            .HasMaxLength(64)
+            .IsUnicode(false)
+            .IsRequired();
+
+        entity.Property(x => x.Status)
+            .HasMaxLength(20)
+            .IsRequired();
+
+        entity.Property(x => x.CreatedAtUtc)
+            .HasColumnType("datetimeoffset");
+
+        entity.Property(x => x.CompleteAtUtc)
+            .HasColumnType("datetimeoffset");
+
+        entity.HasIndex(x => x.CreatedAtUtc);
     });
   }
 }

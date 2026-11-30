@@ -1,0 +1,17 @@
+@baseUrl = http://localhost:5021
+
+### Normal Request
+GET {{baseUrl}}/api/v1/demo/shipping?scenario=normal
+Accept: application/json
+
+### Transient Failure (Retry)
+GET {{baseUrl}}/api/v1/demo/shipping?scenario=transient
+Accept: application/json
+
+### Slow Request (Timeout)
+GET {{baseUrl}}/api/v1/demo/shipping?scenario=slow
+Accept: application/json
+
+### Service Down (Circuit Breaker)
+GET {{baseUrl}}/api/v1/demo/shipping?scenario=down
+Accept: application/json

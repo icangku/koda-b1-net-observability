@@ -1,6 +1,9 @@
+using System.IdentityModel.Tokens.Jwt;
 using EfCore.Application.Common;
 using EfCore.Application.DTOs;
+using EfCore.Application.Security;
 using EfCore.Application.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EfCore.Api.Controllers;
@@ -40,15 +43,47 @@ public sealed class OrderController : ControllerBase
         return order is null ? NotFound() : Ok(order);
     }
 
+    [Authorize(Roles = AppRoles.Admin)]
     [HttpPost]
     public async Task<ActionResult<OrderDetailResponse>> Create(
-        [FromBody] CreateOrderRequest request, CancellationToken ct
+        [FromBody] CreateOrderRequest request,
+        [FromHeader(Name = "Idempotency-Key")] string? rawKey,
+        CancellationToken ct
     )
     {
+        if (!Guid.TryParse(rawKey, out var idempotencyKey)
+            || idempotencyKey == Guid.Empty)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Invalid Idempotency-Key",
+                Detail = "Idempotency-Key wajib berupa GUID.",
+                Status = StatusCodes.Status400BadRequest
+            });
+        }
+
+        var subject = User
+            .FindFirst(JwtRegisteredClaimNames.Sub)
+            ?.Value;
+
+        if (!Guid.TryParse(subject, out var userId))
+        {
+            return Unauthorized();
+        }
+
         try
         {
-            var created = await _service.CreateAsync(request, ct);
+            var created = await _service.CreateAsync(request, userId, idempotencyKey, ct);
             return CreatedAtAction(nameof(GetById), new { id = created.OrderId }, created);
+        }
+        catch (OrderConflictException ex)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Title = "Order Conflict",
+                Detail = ex.Message,
+                Status = StatusCodes.Status409Conflict
+            });
         }
         catch (ArgumentException e)
         {

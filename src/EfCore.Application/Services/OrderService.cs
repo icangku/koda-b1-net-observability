@@ -38,13 +38,13 @@ public sealed class OrderService : IOrderService
         }
     }
 
-    public Task<OrderDetailResponse> CreateAsync(CreateOrderRequest request, CancellationToken ct)
+    public Task<OrderDetailResponse> CreateAsync(CreateOrderRequest request, Guid userId, Guid idempotencyKey, CancellationToken ct)
     {
         if (request.Items is null || request.Items.Count == 0) throw new ArgumentException("Order minimal 1 item.");
 
         if (request.Items.Any(i => string.IsNullOrWhiteSpace(i.ProductCode) || i.Quantity <= 0)) throw new ArgumentException("ProductCode dan Quantity harus Valid");
 
-        return _repository.CreateAsync(request, ct);
+        return _repository.CreateAsync(request, userId, idempotencyKey, ct);
     }
 
     public async Task<OrderDetailResponse?> GetByIdAsync(long id, CancellationToken ct) {
