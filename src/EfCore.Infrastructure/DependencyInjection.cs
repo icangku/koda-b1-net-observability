@@ -1,6 +1,7 @@
 using EfCore.Application.Abstractions.Persistence;
 using EfCore.Application.Common.Interfaces;
 using EfCore.Application.Services;
+using EfCore.Infrastructure.Caching;
 using EfCore.Infrastructure.Identity;
 using EfCore.Infrastructure.Persistence;
 using EfCore.Infrastructure.Repositories;
@@ -58,6 +59,9 @@ public static class DependencyInjection
 				services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         
+        // services.AddDistributedMemoryCache();
+        services.AddRedisCache(configuration);
+
         return services;
     }
 }

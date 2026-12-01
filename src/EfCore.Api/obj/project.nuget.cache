@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "uaoPulf/zYs=",
+  "dgSpecHash": "nUB+NATf8P0=",
   "success": true,
   "projectFilePath": "/home/alvin/Desktop/koda/net/koda-b1-efcore-minitask3/src/EfCore.Api/EfCore.csproj",
   "expectedPackageFiles": [
@@ -28,6 +28,7 @@
     "/home/alvin/.nuget/packages/microsoft.entityframeworkcore.relational/10.0.14/microsoft.entityframeworkcore.relational.10.0.14.nupkg.sha512",
     "/home/alvin/.nuget/packages/microsoft.entityframeworkcore.sqlserver/10.0.14/microsoft.entityframeworkcore.sqlserver.10.0.14.nupkg.sha512",
     "/home/alvin/.nuget/packages/microsoft.extensions.ambientmetadata.application/10.0.0/microsoft.extensions.ambientmetadata.application.10.0.0.nupkg.sha512",
+    "/home/alvin/.nuget/packages/microsoft.extensions.caching.stackexchangeredis/10.0.14/microsoft.extensions.caching.stackexchangeredis.10.0.14.nupkg.sha512",
     "/home/alvin/.nuget/packages/microsoft.extensions.compliance.abstractions/10.0.0/microsoft.extensions.compliance.abstractions.10.0.0.nupkg.sha512",
     "/home/alvin/.nuget/packages/microsoft.extensions.dependencyinjection.autoactivation/10.0.0/microsoft.extensions.dependencyinjection.autoactivation.10.0.0.nupkg.sha512",
     "/home/alvin/.nuget/packages/microsoft.extensions.dependencymodel/10.0.14/microsoft.extensions.dependencymodel.10.0.14.nupkg.sha512",
@@ -53,9 +54,11 @@
     "/home/alvin/.nuget/packages/microsoft.visualstudio.solutionpersistence/1.0.52/microsoft.visualstudio.solutionpersistence.1.0.52.nupkg.sha512",
     "/home/alvin/.nuget/packages/mono.texttemplating/3.0.0/mono.texttemplating.3.0.0.nupkg.sha512",
     "/home/alvin/.nuget/packages/newtonsoft.json/13.0.4/newtonsoft.json.13.0.4.nupkg.sha512",
+    "/home/alvin/.nuget/packages/pipelines.sockets.unofficial/2.2.8/pipelines.sockets.unofficial.2.2.8.nupkg.sha512",
     "/home/alvin/.nuget/packages/polly.core/8.4.2/polly.core.8.4.2.nupkg.sha512",
     "/home/alvin/.nuget/packages/polly.extensions/8.4.2/polly.extensions.8.4.2.nupkg.sha512",
     "/home/alvin/.nuget/packages/polly.ratelimiting/8.4.2/polly.ratelimiting.8.4.2.nupkg.sha512",
+    "/home/alvin/.nuget/packages/stackexchange.redis/2.7.27/stackexchange.redis.2.7.27.nupkg.sha512",
     "/home/alvin/.nuget/packages/system.clientmodel/1.8.0/system.clientmodel.1.8.0.nupkg.sha512",
     "/home/alvin/.nuget/packages/system.codedom/6.0.0/system.codedom.6.0.0.nupkg.sha512",
     "/home/alvin/.nuget/packages/system.composition/9.0.0/system.composition.9.0.0.nupkg.sha512",

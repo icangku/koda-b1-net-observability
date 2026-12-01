@@ -20,6 +20,7 @@ using Microsoft.Extensions.Http.Resilience;
 using Microsoft.IdentityModel.Tokens;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
+using EfCore.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -228,7 +229,7 @@ if (builder.Environment.IsDevelopment())
 }
 
 var app = builder.Build();
-
+app.MapAppEndpoints();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {

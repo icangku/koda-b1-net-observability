@@ -515,3 +515,6 @@
 /home/alvin/Desktop/koda/net/koda-b1-efcore-minitask3/src/EfCore.Api/bin/Debug/net10.0/Polly.Core.dll
 /home/alvin/Desktop/koda/net/koda-b1-efcore-minitask3/src/EfCore.Api/bin/Debug/net10.0/Polly.Extensions.dll
 /home/alvin/Desktop/koda/net/koda-b1-efcore-minitask3/src/EfCore.Api/bin/Debug/net10.0/Polly.RateLimiting.dll
+/home/alvin/Desktop/koda/net/koda-b1-efcore-minitask3/src/EfCore.Api/bin/Debug/net10.0/Microsoft.Extensions.Caching.StackExchangeRedis.dll
+/home/alvin/Desktop/koda/net/koda-b1-efcore-minitask3/src/EfCore.Api/bin/Debug/net10.0/Pipelines.Sockets.Unofficial.dll
+/home/alvin/Desktop/koda/net/koda-b1-efcore-minitask3/src/EfCore.Api/bin/Debug/net10.0/StackExchange.Redis.dll
