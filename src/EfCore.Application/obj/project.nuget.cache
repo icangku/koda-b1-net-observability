@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "XJk4HZVntWU=",
+  "dgSpecHash": "1AeR4CQYZGE=",
   "success": true,
   "projectFilePath": "/home/alvin/Desktop/koda/net/koda-b1-efcore-minitask3/src/EfCore.Application/EfCore.Application.csproj",
   "expectedPackageFiles": [
@@ -10,7 +10,7 @@
     {
       "code": "NU1510",
       "level": "Warning",
-      "message": "PackageReference Microsoft.Extensions.Logging.Abstractions will not be pruned. Consider removing this package from your dependencies, as it is likely unnecessary.",
+      "message": "PackageReference Microsoft.Extensions.Logging.Abstractions will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item.",
       "projectPath": "/home/alvin/Desktop/koda/net/koda-b1-efcore-minitask3/src/EfCore.Application/EfCore.Application.csproj",
       "warningLevel": 1,
       "filePath": "/home/alvin/Desktop/koda/net/koda-b1-efcore-minitask3/src/EfCore.Application/EfCore.Application.csproj",

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("EfCore.MockShipping")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+dd8593ad3dd7ff25396900aace5aa3c4ea10cbd1")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
 [assembly: System.Reflection.AssemblyProductAttribute("EfCore.MockShipping")]
 [assembly: System.Reflection.AssemblyTitleAttribute("EfCore.MockShipping")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
